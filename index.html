@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Penn Curb Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a live field instrument for a curb study, confident and plain, readable over a Zoom screen share
+   IDEA: Moynihan wayfinding signage meets a DOT curb plan: blue sign bands, taxi-yellow, a street drawn from above
+   PICTURE: W 33rd St from above, with car-length slots that fill and overflow into the traffic lane
+   COLOUR and TYPE: sign blue #1d47b8 dominant, taxi yellow #f2b705 accent, Uber ink, Lyft slate; Barlow Condensed signs + Barlow
+   LAYOUT: sign-band header with three big tabs, one view at a time, live result large beside its controls */
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#12151a);--card:light-dark(#ffffff,#1b2027);--ink:light-dark(#14171c,#eef1f5);--mute:light-dark(#5a626d,#9aa3ae);
+--line:light-dark(#dde1e6,#2c333c);--sign:#1d47b8;--taxi:#f2b705;--uber:light-dark(#14171c,#f4f5f7);--lyft:#6f9cc0;--bad:#d1352b;--road:light-dark(#3a3f47,#2a2f36);--walk:light-dark(#c9ced5,#4a515b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Barlow,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+h1,h2,.big,.tab,.opt{font-family:"Barlow Condensed","Arial Narrow",sans-serif}
+header{background:var(--sign);color:#fff;padding:18px max(4vw,16px) 0}
+.brand{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px}
+h1{margin:0;font-size:clamp(30px,4vw,46px);line-height:1.05;font-weight:700}
+.brand span{opacity:.85;font-size:16px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.tab{appearance:none;border:0;background:transparent;color:#fff;font-size:24px;font-weight:600;padding:10px 18px 12px;min-height:48px;cursor:pointer;border-radius:10px 10px 0 0;opacity:.82}
+.tab[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1}
+.tab b{display:inline-block;background:var(--taxi);color:#14171c;border-radius:6px;padding:0 8px;margin-right:8px}
+main{max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,16px) 40px}
+section[hidden]{display:none}
+h2{font-size:clamp(28px,3.2vw,40px);line-height:1.08;margin:0 0 6px;text-wrap:balance}
+.lede{color:var(--mute);margin:0 0 22px;max-width:70ch}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,2vw,26px)}
+.src{font-size:13px;color:var(--mute);margin-top:14px}
+button{font:inherit}
+.btn{border:2px solid var(--ink);background:transparent;color:var(--ink);border-radius:10px;padding:10px 18px;min-height:46px;font-weight:600;cursor:pointer}
+.btn.primary{background:var(--taxi);border-color:var(--taxi);color:#14171c}
+button:focus-visible,input:focus-visible{outline:3px solid var(--taxi);outline-offset:2px}
+/* quiz */
+.qgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+.qnum{display:flex;gap:8px;margin-bottom:16px}
+.qnum button{width:46px;height:46px;border-radius:50%;border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;cursor:pointer}
+.qnum button[aria-current=true]{background:var(--sign);border-color:var(--sign);color:#fff}
+.qtext{font-size:clamp(24px,2.6vw,32px);line-height:1.2;font-weight:600;margin:0 0 18px}
+.opts{display:grid;gap:12px}
+.opt{display:flex;justify-content:space-between;align-items:center;gap:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:14px 18px;font-size:clamp(22px,2.4vw,30px);font-weight:600;text-align:left;cursor:pointer;min-height:64px}
+.opt .tag{font-family:Barlow,sans-serif;font-size:16px;font-weight:600;color:var(--mute)}
+.opt.right{border-color:var(--taxi);background:color-mix(in srgb,var(--taxi) 22%,var(--card))}
+.opt.wrong{opacity:.5}
+.reveal{border-left:6px solid var(--taxi);padding:6px 0 6px 18px}
+.reveal .big{font-size:clamp(56px,7vw,92px);line-height:1;font-weight:700}
+.reveal p{margin:10px 0 0;font-size:19px}
+.hidebox{color:var(--mute);font-size:19px;padding:24px;border:2px dashed var(--line);border-radius:12px;text-align:center}
+/* ride */
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+.seg button{border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:10px 18px;min-height:46px;font-weight:600;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--sign);border-color:var(--sign);color:#fff}
+.ride{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:22px}
+.row{display:grid;grid-template-columns:96px minmax(0,1fr) 92px;gap:12px;align-items:center;margin:14px 0}
+.row .who{font-weight:600}
+.track{height:42px;background:color-mix(in srgb,var(--ink) 7%,transparent);border-radius:8px;overflow:hidden}
+.fill{height:100%;border-radius:8px;transition:width .5s ease}
+.row .v{text-align:right;font-weight:700;font-size:22px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.na{font-size:15px;color:var(--mute);font-weight:500}
+.verdict .big{font-size:clamp(40px,4.6vw,60px);line-height:1;font-weight:700}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin-top:16px}
+.kv dt{color:var(--mute)}.kv dd{margin:0;font-weight:600}
+/* curb */
+.curb{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:22px}
+.fig{position:relative;min-height:440px;border-radius:12px;overflow:hidden;background:var(--road)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.result .big{font-size:clamp(64px,8vw,104px);line-height:.95;font-weight:700;font-variant-numeric:tabular-nums}
+.result .unit{font-size:20px;color:var(--mute)}
+.eq{font-size:18px;margin:10px 0 0;font-variant-numeric:tabular-nums}
+.ctl{margin:18px 0}
+.ctl label{display:flex;justify-content:space-between;gap:10px;font-weight:600}
+.ctl label output{font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{width:100%;height:44px;accent-color:var(--sign)}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.presets button{border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 12px;min-height:44px;font-weight:600;cursor:pointer;font-size:15px}
+.status{margin-top:14px;font-weight:600;font-size:19px}
+.status.over{color:var(--bad)}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:14px;color:var(--mute);margin-top:10px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px}
+footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 30px;font-size:13px;color:var(--mute)}
+@media(max-width:860px){.qgrid,.ride,.curb{grid-template-columns:minmax(0,1fr)}.tab{font-size:20px;padding:8px 12px 10px}}
+@media(max-width:520px){.row{grid-template-columns:62px minmax(0,1fr) 78px}.row .v{font-size:18px}}
+@media(prefers-reduced-motion:reduce){.fill{transition:none}}
+</style></head><body>
+<header>
+  <div class="brand"><h1>Penn Curb Lab</h1><span>Taxi or Uber at Penn Station? Try it yourself in 3 minutes · Avirul Islam · Moving NYC</span></div>
+  <nav role="tablist">
+    <button class="tab" role="tab" id="t-guess" data-v="guess"><b>1</b>Guess first</button>
+    <button class="tab" role="tab" id="t-ride" data-v="ride"><b>2</b>Which ride?</button>
+    <button class="tab" role="tab" id="t-curb" data-v="curb"><b>3</b>Size the curb</button>
+    <a class="tab" href="simulator.html" style="text-decoration:none"><b>4</b>Simulate game night</a>
+  </nav>
+</header>
+<main>
+<section id="v-guess" role="tabpanel">
+  <h2>Quick quiz: what's your guess?</h2>
+  <p class="lede">Start here. Pick an answer, then press Reveal. Then try tabs 2, 3 and 4. All answers come from real NYC taxi and Uber/Lyft trip records at Penn Station, plus my own night watching the curb.</p>
+  <div class="qgrid">
+    <div class="card">
+      <div class="qnum" id="qnum"></div>
+      <p class="qtext" id="qtext"></p>
+      <div class="opts" id="opts"></div>
+      <div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap">
+        <button class="btn primary" id="revealBtn">Reveal answer</button>
+        <button class="btn" id="nextBtn">Next question →</button>
+      </div>
+    </div>
+    <div class="card" id="answer"></div>
+  </div>
+</section>
+
+<section id="v-ride" role="tabpanel" hidden>
+  <h2>You're leaving Penn for a 2-mile trip. Which ride?</h2>
+  <p class="lede">Click a time of day. The bars show the typical price of a 2-mile ride from Penn (about Penn → Washington Square Park), before tip.</p>
+  <div class="seg" id="seg"></div>
+  <div class="ride">
+    <div class="card"><div id="bars"></div><p class="src" id="rideSrc"></p></div>
+    <div class="card verdict" id="verdict"></div>
+  </div>
+</section>
+
+<section id="v-curb" role="tabpanel" hidden>
+  <h2>How big does the Uber/Lyft pickup spot need to be?</h2>
+  <p class="lede">Simple rule: cars waiting at the curb = pickups per hour × how long each car waits. Drag the sliders. If the yellow spot is too small, cars turn <b style="color:var(--bad)">red</b>: they're stuck in the traffic lane.</p>
+  <div class="curb">
+    <div>
+      <div class="fig" id="fig"><svg id="street" role="img" aria-label="Top-down view of the pickup zone with cars"></svg></div>
+      <div class="legend"><span><i style="background:var(--taxi)"></i>Pickup zone slot</span><span><i style="background:#14171c;border:1px solid #888"></i>App car at the curb</span><span><i style="background:var(--bad)"></i>Overflow: stopped in the traffic lane</span></div>
+    </div>
+    <div class="card">
+      <div class="result"><div class="big" id="cars">3.0</div><div class="unit">Uber/Lyft cars at the curb at any moment</div></div>
+      <p class="eq" id="eq"></p>
+      <div class="ctl"><label for="rate">App pickups per hour <output id="rateO"></output></label><input type="range" id="rate" min="20" max="400" step="1" value="184"></div>
+      <div class="ctl"><label for="dwell">Average wait at the curb <output id="dwellO"></output></label><input type="range" id="dwell" min="15" max="180" step="0.1" value="58.6"></div>
+      <div class="ctl"><label for="zone">Pickup spot size <output id="zoneO"></output></label><input type="range" id="zone" min="1" max="10" step="1" value="3"></div>
+      <div class="presets" id="presets"></div>
+      <div class="status" id="status"></div>
+    </div>
+  </div>
+  <p class="src">Uber data: NYC TLC High Volume FHV trips, Zone 186, Oct 2023 weekdays, 5–7 PM and 10 PM–midnight: 184 pickups/hour, mean dwell 58.6 s, median 42 s, 14% over 2 min. Lyft doesn't report driver arrival times, so "Uber + Lyft" is an estimate. Averages: on a game-night burst the queue runs higher.</p>
+</section>
+</main>
+<footer>Sources: NYC Open Data, 2023 Yellow Taxi and High Volume FHV trip records (TLC Zone 186, Oct 2023); field visit Oct 20, 2026. Fares are base fares before tips, tax and surcharges. Keys 1 / 2 / 3 switch views.</footer>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- views ---------- */
+const views = ['guess','ride','curb'];
+function show(v){
+  if(!views.includes(v)) v='guess';
+  views.forEach(x=>{ $('#v-'+x).hidden = x!==v; $('#t-'+x).setAttribute('aria-selected', x===v); });
+  if(v==='curb') drawStreet();
+}
+document.querySelectorAll('.tab[data-v]').forEach(b=>b.addEventListener('click',()=>{ location.hash=b.dataset.v; show(b.dataset.v); }));
+addEventListener('hashchange',()=>show(location.hash.slice(1)));
+addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT') return; const i='123'.indexOf(e.key); if(i>=0){ location.hash=views[i]; show(views[i]); }});
+
+/* ---------- 1. quiz ---------- */
+const Q = [
+  {q:'A Knicks game just ended. You need to get 2 miles from Penn at 11 PM. Which ride is cheapest?',
+   o:[['Yellow taxi','A'],['Lyft','B'],['Uber','C']], a:0, big:'$13.50',
+   t:'The yellow taxi. A typical late-night 2-mile ride costs $13.50 by taxi, $16.25 by Lyft and $21.64 by Uber. And taxi prices don\'t jump after games.',
+   s:'TLC trip records, 1.5–2.5 mi trips, weekdays 10 PM–midnight, Oct 2023.'},
+  {q:'On my game night, same trip, same moment: Uber cost how much compared with Lyft?',
+   o:[['About the same','A'],['1.3× as much','B'],['1.8× as much','C']], a:2, big:'1.8×',
+   t:'Almost double. Uber was more expensive in all 9 ride types I checked: UberX $81 vs Lyft $43, with Uber showing a "Higher fares" warning.',
+   s:'My Uber (10:32 PM) and Lyft (10:34 PM) quotes, Oct 20, 2026.'},
+  {q:'At Penn\'s curb in the evening, how many Ubers are parked and waiting at any moment?',
+   o:[['About 1','A'],['About 3','B'],['About 8','C']], a:1, big:'≈ 3',
+   t:'About 184 Uber pickups an hour, each car waiting about a minute, means 3 Ubers are always parked at the curb. About 4 with Lyft. Some wait over 2 minutes for their rider.',
+   s:'TLC trip records, Uber dwell = pickup time − driver on-scene time, Oct 2023.'},
+  {q:'On the Knicks\' 2023 home opener, how much more did a typical 2-mile Uber from Penn cost than on a normal night?',
+   o:[['+10%','A'],['+59%','B'],['+150%','C']], a:1, big:'+59%',
+   t:'$31.51 instead of the usual $19.81. It was the most expensive night of the whole month.',
+   s:'TLC trip records, 9 PM–midnight, Oct 25, 2023 (Knicks vs Celtics).'}
+];
+let qi=0, shown=false, picked=null;
+function renderQ(){
+  const q=Q[qi];
+  $('#qnum').innerHTML=Q.map((_,i)=>`<button aria-label="Question ${i+1}" aria-current="${i===qi}" data-i="${i}">${i+1}</button>`).join('');
+  $('#qtext').textContent=q.q;
+  $('#opts').innerHTML=q.o.map(([t,k],i)=>{
+    const cls= shown ? (i===q.a?'right':'wrong') : '';
+    const mark= picked===i && !shown ? ' (your pick)' : '';
+    return `<button class="opt ${cls}" data-i="${i}" aria-pressed="${picked===i}"><span>${esc(t)}${mark}</span><span class="tag">${k}</span></button>`;}).join('');
+  $('#answer').innerHTML = shown
+    ? `<div class="reveal"><div class="big">${esc(q.big)}</div><p>${esc(q.t)}</p><p class="src">${esc(q.s)}</p></div>`
+    : `<div class="hidebox">Answer hidden.<br>Pick A, B or C, then press Reveal.</div>`;
+  $('#revealBtn').textContent = shown ? 'Hide answer' : 'Reveal answer';
+  $('#nextBtn').textContent = qi===Q.length-1 ? 'Back to question 1' : 'Next question →';
+}
+$('#qnum').addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return; qi=+b.dataset.i; shown=false; picked=null; renderQ();});
+$('#opts').addEventListener('click',e=>{const b=e.target.closest('.opt'); if(!b||shown) return; picked=+b.dataset.i; renderQ();});
+$('#revealBtn').addEventListener('click',()=>{shown=!shown; renderQ();});
+$('#nextBtn').addEventListener('click',()=>{qi=(qi+1)%Q.length; shown=false; picked=null; renderQ();});
+renderQ();
+
+/* ---------- 2. which ride ---------- */
+const T = {
+  rush:{label:'Weekday rush, 5–7 PM', fare:{Taxi:16.30,Lyft:18.13,Uber:22.54}, wait:{Uber:3.8,Lyft:4.7},
+        src:'Typical prices, weekdays, Oct 2023 (5,575 rides). Wait = time from ordering to getting in the car.'},
+  late:{label:'Late night, 10 PM–midnight', fare:{Taxi:13.50,Lyft:16.25,Uber:21.64}, wait:{Uber:5.4,Lyft:5.9},
+        src:'Typical prices, weekdays, Oct 2023 (3,752 rides). Wait = time from ordering to getting in the car.'},
+  game:{label:'Game night, 9 PM–midnight', fare:{Taxi:null,Lyft:null,Uber:31.51}, wait:{Uber:null,Lyft:null}, typical:19.81,
+        src:'Knicks home opener, Oct 25, 2023: median Uber fare $31.51 vs $19.81 on a typical night. Taxi and Lyft fares weren\'t tested for that night.'}
+};
+const COL={Taxi:'var(--taxi)',Lyft:'var(--lyft)',Uber:'var(--uber)'};
+let tk='late';
+function renderRide(){
+  $('#seg').innerHTML=Object.entries(T).map(([k,v])=>`<button data-k="${k}" aria-pressed="${k===tk}">${esc(v.label)}</button>`).join('');
+  const t=T[tk], max=34;
+  let rows=['Taxi','Lyft','Uber'].map(m=>{
+    const f=t.fare[m];
+    return `<div class="row"><span class="who">${m}</span><div class="track">${f?`<div class="fill" style="width:${f/max*100}%;background:${COL[m]}"></div>`:''}</div><span class="v">${f?'$'+f.toFixed(2):'<span class="na">not tested</span>'}</span></div>`;}).join('');
+  if(tk==='game') rows+=`<div class="row"><span class="who">Uber usual</span><div class="track"><div class="fill" style="width:${t.typical/max*100}%;background:var(--mute)"></div></div><span class="v">$${t.typical.toFixed(2)}</span></div>`;
+  $('#bars').innerHTML=rows; $('#rideSrc').textContent=t.src;
+  if(tk==='game'){
+    $('#verdict').innerHTML=`<div class="unit">Uber on game night</div><div class="big">+59%</div><p>The most expensive Uber night of all 31 in October 2023. Apps price the crowd; the taxi meter doesn't surge.</p><dl class="kv"><dt>Tip</dt><dd>Walk to the 8th Ave cab stand first</dd></dl>`;
+  } else {
+    const cheap=Object.entries(t.fare).sort((a,b)=>a[1]-b[1]);
+    const save=(t.fare.Uber-t.fare.Taxi).toFixed(2);
+    $('#verdict').innerHTML=`<div class="unit">Cheapest</div><div class="big">${cheap[0][0]}</div><p>$${save} less than Uber on the same 2-mile trip.</p>
+      <dl class="kv"><dt>Uber wait</dt><dd>${t.wait.Uber} min</dd><dt>Lyft wait</dt><dd>${t.wait.Lyft} min</dd><dt>Taxi wait</dt><dd>not recorded (you just hail one)</dd></dl>
+      <p class="src">Uber books about ${(t.wait.Lyft-t.wait.Uber).toFixed(1)} min faster than Lyft, and costs $${(t.fare.Uber-t.fare.Lyft).toFixed(2)} more.</p>`;
+  }
+}
+$('#seg').addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return; tk=b.dataset.k; renderRide();});
+renderRide();
+
+/* ---------- 3. size the curb ---------- */
+const P=[
+  ['Uber, typical evening',184,58.6],
+  ['Uber + Lyft (est.)',246,58.6],
+  ['"I\'m here" button: every car waits only 42 s',184,42],
+  ['Riders slow to show: 2-min waits',184,120]
+];
+$('#presets').innerHTML=P.map((p,i)=>`<button data-i="${i}">${esc(p[0])}</button>`).join('');
+$('#presets').addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return; const p=P[+b.dataset.i]; $('#rate').value=p[1]; $('#dwell').value=p[2]; update();});
+['rate','dwell','zone'].forEach(id=>$('#'+id).addEventListener('input',update));
+let carsNow=3;
+function update(){
+  const r=+$('#rate').value, d=+$('#dwell').value, z=+$('#zone').value;
+  carsNow=r*d/3600;
+  $('#rateO').textContent=r+' / hour';
+  $('#dwellO').textContent=d.toFixed(d%1?1:0)+' sec';
+  $('#zoneO').textContent=z+(z===1?' car':' cars');
+  $('#cars').textContent=carsNow.toFixed(1);
+  $('#eq').textContent=`${r} pickups/hr × ${d.toFixed(1)} s ÷ 3,600 = ${carsNow.toFixed(1)} cars`;
+  const need=Math.ceil(carsNow-0.05), over=need-z, st=$('#status');
+  st.className='status'+(over>0?' over':'');
+  st.textContent= over>0 ? `${over} car${over>1?'s are':' is'} stuck in the traffic lane. The spot needs room for at least ${need} cars.`
+                         : `It fits, with room for ${z-need} more car${z-need===1?'':'s'}.`;
+  drawStreet();
+}
+const S=$('#street');
+function drawStreet(){
+  const W=S.clientWidth, H=S.clientHeight; if(!W) return;
+  const z=+$('#zone').value, n=Math.ceil(carsNow-0.05);
+  const walkH=H*.22, laneH=(H-walkH)/3, curbY=walkH, slots=Math.max(z,n,5);
+  const slotW=Math.min((W-40)/slots, 150), carW=slotW*.82, carH=laneH*.62, x0=20;
+  let g=`<rect x="0" y="0" width="${W}" height="${walkH}" fill="var(--walk)"/>`;
+  g+=`<text x="${x0}" y="${walkH*.38}" font-size="${Math.max(12,Math.min(18,W/40))}" font-weight="600" fill="#2b3038">Sidewalk · Moynihan Train Hall, W 33rd St</text>`;
+  for(let i=1;i<3;i++) g+=`<line x1="0" x2="${W}" y1="${curbY+laneH*i}" y2="${curbY+laneH*i}" stroke="#e8e8e8" stroke-width="2" stroke-dasharray="18 14" opacity=".55"/>`;
+  g+=`<text x="${W-20}" y="${curbY+laneH*1.62}" text-anchor="end" font-size="14" fill="#cfd4da">traffic lane →</text>`;
+  for(let i=0;i<z;i++) g+=`<rect x="${x0+i*slotW+2}" y="${curbY+4}" width="${slotW-4}" height="${laneH-8}" rx="6" fill="none" stroke="var(--taxi)" stroke-width="3"/>`;
+  g+=`<text x="${x0}" y="${walkH-10}" font-size="14" fill="#2b3038" font-weight="700">${W>420?'▼ Pickup zone (yellow slots)':''}</text>`;
+  const car=(x,y,fill,stroke)=>`<g><rect x="${x}" y="${y}" width="${carW}" height="${carH}" rx="${carH*.3}" fill="${fill}" stroke="${stroke}" stroke-width="2"/><rect x="${x+carW*.55}" y="${y+carH*.18}" width="${carW*.22}" height="${carH*.64}" rx="4" fill="#9fb4c8" opacity=".75"/></g>`;
+  for(let i=0;i<n;i++){
+    const inZone=i<z, x= inZone ? x0+i*slotW+(slotW-carW)/2 : x0+(i)*slotW+(slotW-carW)/2;
+    const y= inZone ? curbY+(laneH-carH)/2 : curbY+laneH+(laneH-carH)/2;
+    g+= inZone ? car(x,y,'#14171c','#6b7280') : car(x,y,'var(--bad)','#ffb4ae');
+  }
+  S.setAttribute('viewBox',`0 0 ${W} ${H}`); S.innerHTML=g;
+}
+const ro=new ResizeObserver(drawStreet); ro.observe(S);
+update(); renderQ();
+show(location.hash.slice(1));
+}
+</script>
+</body></html>

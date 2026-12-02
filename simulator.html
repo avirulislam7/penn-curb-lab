@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Game Night Curb Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a traffic engineer's live sandbox, plain and exact, readable on a Zoom screen share
+   IDEA: the 8th Ave / W 33rd St corner after a Knicks game, drawn from above like a DOT signal-timing plan
+   PICTURE: an animated block map: riders stream out of the Garden, cabs queue on 8th Ave, app cars fill the 33rd St zone and spill red into the lane
+   COLOUR and TYPE: night asphalt, taxi yellow #f2b705, sign blue #2b5ce6 for app riders, alarm red; Barlow Condensed + Barlow
+   LAYOUT: map large on the left with run controls under it, live scoreboard and levers on the right, timeline chart and assumptions below */
+:root{color-scheme:light dark;--bg:light-dark(#eef0f3,#0f1216);--card:light-dark(#fff,#181c22);--ink:light-dark(#14171c,#eef1f5);--mute:light-dark(#5a626d,#9aa3ae);
+--line:light-dark(#d9dde3,#2b323b);--taxi:#f2b705;--app:#2b5ce6;--bad:#e0392d;--good:#1f9d55}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+h1,h2,.big,.k{font-family:"Barlow Condensed","Arial Narrow",sans-serif}
+.wrap{max-width:1320px;margin:0 auto;padding:clamp(16px,2.4vw,32px) max(3vw,14px)}
+h1{font-size:clamp(26px,3vw,40px);line-height:1.05;margin:0}
+.sub{color:var(--mute);margin:4px 0 12px;max-width:80ch}
+.how{display:flex;flex-wrap:wrap;gap:8px 22px;margin:8px 0 14px;padding:0;list-style:none;counter-reset:h;font-size:17px}
+.how li{counter-increment:h;display:flex;gap:8px;align-items:baseline}
+.how li::before{content:counter(h);flex:none;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--taxi);color:#14171c;font-weight:700;font-size:15px}
+.red{color:var(--bad);font-weight:700}
+.grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.mapbox{position:relative;aspect-ratio:16/10;border-radius:12px;overflow:hidden;background:#1e2329}
+.mapbox canvas{position:absolute;inset:0;width:100%;height:100%}
+.clock{position:absolute;left:12px;bottom:10px;background:rgba(0,0,0,.6);color:#fff;border-radius:8px;padding:4px 10px;font:600 20px "Barlow Condensed",sans-serif}
+.run{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}.run.top{margin:0 0 10px}
+.btn.go{font-size:20px;padding:8px 22px}
+button{font:inherit}
+.btn{border:2px solid var(--ink);background:transparent;color:var(--ink);border-radius:10px;padding:8px 16px;min-height:44px;font-weight:600;cursor:pointer}
+.btn.go{background:var(--taxi);border-color:var(--taxi);color:#14171c}
+.speed{display:flex;gap:4px;margin-left:auto}
+.speed button{border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;min-height:44px;min-width:52px;font-weight:600;cursor:pointer}
+.speed button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--taxi);outline-offset:2px}
+.score{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.stat{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stat .k{font-size:clamp(34px,3.6vw,48px);line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
+.stat .l{font-size:14px;color:var(--mute)}
+.stat.alarm .k{color:var(--bad)}
+.lev{margin-top:14px}
+.ctl{margin:10px 0}
+.ctl label{display:flex;justify-content:space-between;gap:10px;font-weight:600;font-size:15px}
+.ctl output{font-variant-numeric:tabular-nums;white-space:nowrap}
+.ctl small{display:block;color:var(--mute);font-size:13px;font-weight:400}
+input[type=range]{width:100%;height:36px;accent-color:var(--app)}
+.tog{display:flex;align-items:center;gap:10px;margin:10px 0;font-weight:600;font-size:15px;cursor:pointer}
+.tog input{width:22px;height:22px;accent-color:var(--app)}
+.tog small{display:block;color:var(--mute);font-weight:400;font-size:13px}
+select{font:inherit;font-weight:600;width:100%;min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:6px 10px}
+.fig{position:relative;height:220px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px}
+h2{font-size:24px;margin:0 0 8px}
+.lower{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:18px;margin-top:18px}
+.as{font-size:14px;color:var(--mute);margin:0;padding-left:18px}
+.as li{margin:3px 0}.as b{color:var(--ink);font-weight:600}
+.verdict{margin-top:12px;font-weight:600;font-size:17px;min-height:2.6em}
+
+.mbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.mbar button{border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:8px 14px;min-height:48px;font-weight:600;cursor:pointer;font-size:16px}
+.mbar button[aria-pressed=true]{background:var(--app);border-color:var(--app);color:#fff}
+.mbar button .ok{color:var(--good);margin-left:6px}
+.mission{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 18px;align-items:start;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--taxi);border-radius:14px;padding:10px 16px;margin-bottom:14px}
+.mission h2{margin:0;font-size:clamp(24px,2.6vw,32px)}
+.mission .slide{font-weight:600;color:var(--mute);white-space:nowrap}
+.mission p{margin:2px 0 0;font-size:17px;grid-column:1/-1;max-width:95ch}
+.mission .goal{font-weight:600}
+.mission .res{grid-column:1/-1;font-weight:700;font-size:19px;margin-top:4px}.mission .res:empty{display:none}
+.res.win{color:var(--good)}.res.miss{color:var(--bad)}
+.ctl[hidden],.tog[hidden]{display:none}
+.lock{font-size:14px;color:var(--mute);margin-top:8px}
+@media(max-width:900px){.grid,.lower{grid-template-columns:minmax(0,1fr)}.speed{margin-left:0}}
+</style></head><body>
+<div class="wrap">
+  <p style="margin:0 0 6px;font-weight:600"><a href="index.html" style="color:var(--app)">← Penn Curb Lab</a></p>
+  <h1>What happens at Penn Station's curb after a Knicks game?</h1>
+  <ol class="how"><li><b>Pick a mission</b> below</li><li><b>Press ▶ Run</b></li><li><b>Watch the street:</b> <span class="red">red cars</span> are Ubers and Lyfts stuck in the traffic lane because the pickup spot is full</li></ol>
+  <div class="mbar" id="mbar" role="tablist" aria-label="Missions"></div>
+  <div class="mission" id="mission"><h2 id="mTitle"></h2><span class="slide" id="mSlide"></span><p id="mTask"></p><p class="goal" id="mGoal"></p><div class="res" id="mRes"></div></div>
+  <div class="grid">
+    <div class="card">
+      <div class="run top">
+        <button class="btn go" id="play">▶ Run</button>
+        <button class="btn" id="reset">↺ Reset</button>
+        <div class="speed" id="speed"></div>
+      </div>
+      <div class="mapbox"><canvas id="map" aria-label="Animated map of riders, taxis and app cars around Madison Square Garden"></canvas><div class="clock" id="clock">0:00 after the final buzzer</div></div>
+      <div class="legend"><span><i style="background:var(--taxi)"></i>Taxis and taxi riders</span><span><i style="background:var(--app)"></i>People waiting for an Uber/Lyft</span><span><i style="background:#0b0d10;border:1px solid #888"></i>Uber/Lyft in the pickup spot</span><span><i style="background:var(--bad)"></i>Uber/Lyft stuck in the traffic lane</span></div>
+    </div>
+    <div class="card">
+      <div class="score">
+        <div class="stat alarm"><div class="k" id="sLane">0</div><div class="l">cars stuck in traffic right now (worst: <span id="sPeak">0</span>)</div></div>
+        <div class="stat"><div class="k" id="sQueue">0</div><div class="l">people in the taxi line</div></div>
+        <div class="stat"><div class="k" id="sTaxiW">–</div><div class="l">typical wait for a taxi</div></div>
+        <div class="stat"><div class="k" id="sAppW">–</div><div class="l">typical wait for an Uber/Lyft</div></div>
+        <span hidden><b id="sBlock"></b><b id="sDone"></b><b id="sN"></b></span>
+      </div>
+      <div class="verdict" id="verdict"></div>
+      <div class="lev">
+        <div class="ctl" id="c-scen"><label for="scen">Event</label><select id="scen"></select></div>
+        <div class="ctl" id="c-riders"><label for="riders">People who want a ride <output id="ridersO"></output></label><input type="range" id="riders" min="100" max="2000" step="50"><small>Assumption: most of a 19,000 crowd takes the subway or train.</small></div>
+        <div class="ctl" id="c-tshare"><label for="tshare">Go for a taxi first <output id="tshareO"></output></label><input type="range" id="tshare" min="0" max="100" step="1"><small>Data: 39% taxi, weekday 10 PM–midnight.</small></div>
+        <div class="ctl" id="c-tsupply"><label for="tsupply">Taxis arriving <output id="tsupplyO"></output></label><input type="range" id="tsupply" min="1" max="20" step="0.5"></div>
+        <div class="ctl" id="c-zone"><label for="zone">Uber/Lyft pickup spot size <output id="zoneO"></output></label><input type="range" id="zone" min="1" max="12" step="1"></div>
+        <div class="ctl" id="c-eta"><label for="eta">Time for the app car to arrive <output id="etaO"></output></label><input type="range" id="eta" min="2" max="15" step="0.1"><small>Data: median 5.4 min wait for Uber, 10 PM–midnight.</small></div>
+        <label class="tog" id="c-here"><input type="checkbox" id="here"><span>"I'm here" button<small>The app only sends your car once you're standing at the pickup spot, so cars don't sit and wait for you.</small></span></label>
+        <label class="tog" id="c-switch"><input type="checkbox" id="switch"><span>Let people switch<small>If the taxi line is long, people give up and order an Uber/Lyft instead.</small></span></label>
+        <p class="lock" id="lock"></p>
+      </div>
+    </div>
+  </div>
+  <div class="lower">
+    <div class="card"><h2>How it built up, minute by minute</h2><div class="fig"><svg id="chart" role="img" aria-label="Chart of taxi line length and app cars in the lane over time"></svg></div>
+      <div class="legend"><span><i style="background:var(--taxi)"></i>People in the taxi line</span><span><i style="background:var(--bad)"></i>Cars stuck in the traffic lane</span><span><i style="background:var(--app)"></i>Cars in the pickup spot</span></div></div>
+    <div class="card"><h2>Where the numbers come from</h2>
+      <ul class="as">
+        <li><b>Real NYC data:</b> how long Ubers wait at Penn's curb (about 40 seconds, sometimes minutes), how long app cars take to arrive (about 5 minutes late at night), and that about 4 in 10 riders here take a taxi.</li>
+        <li><b>My estimates:</b> how many people want a ride, how many taxis show up, and walking times. You can change them.</li>
+        <li>It's a teaching model to show the idea, not an exact forecast.</li>
+      </ul></ul></div>
+  </div>
+</div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const SC={
+  knicks:{name:'Knicks game lets out (MSG)',riders:300,tshare:39,tsupply:8,zone:3,eta:5.4},
+  sellout:{name:'Sold-out concert lets out',riders:700,tshare:39,tsupply:8,zone:3,eta:7},
+  normal:{name:'Ordinary weekday night',riders:120,tshare:39,tsupply:4,zone:3,eta:5.4},
+  fixed:{name:'The fix: 6-car zone + "I\'m here"',riders:300,tshare:39,tsupply:8,zone:6,eta:5.4,here:true}
+};
+$('#scen').innerHTML=Object.entries(SC).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('');
+const SPEEDS=[[15,'15×'],[30,'30×'],[60,'60×'],[120,'120×']];
+let speed=30;
+$('#speed').innerHTML=SPEEDS.map(([v,l])=>`<button data-v="${v}" aria-pressed="${v===speed}">${l}</button>`).join('');
+$('#speed').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;speed=+b.dataset.v;[...$('#speed').children].forEach(x=>x.setAttribute('aria-pressed',x===b));});
+
+/* ---------- model ---------- */
+const P={};
+function readP(){
+  P.riders=+$('#riders').value; P.tshare=+$('#tshare').value/100; P.tsupply=+$('#tsupply').value;
+  P.zone=+$('#zone').value; P.eta=+$('#eta').value*60; P.here=$('#here').checked; P.sw=$('#switch').checked;
+  $('#ridersO').textContent=P.riders.toLocaleString(); $('#tshareO').textContent=Math.round(P.tshare*100)+'%';
+  $('#tsupplyO').textContent=P.tsupply+' / min'; $('#zoneO').textContent=P.zone+' cars'; $('#etaO').textContent=(P.eta/60).toFixed(1)+' min';
+  $('#sN').textContent=P.riders.toLocaleString();
+}
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
+const EXIT=25*60, WALK_T=60, WALK_A=150, LOAD_T=20, LEAVE=15, STAND=8;
+let S;
+function init(){
+  readP(); build();
+}
+function build(){
+  const R=rng(20231025), norm=()=>{let u=0,v=0;while(!u)u=R();while(!v)v=R();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);};
+  const riders=[];
+  for(let i=0;i<P.riders;i++){
+    const u=R(), c=0.26, x=u<c?Math.sqrt(u*c):1-Math.sqrt((1-u)*(1-c));       // triangular exit profile
+    riders.push({id:i,out:x*EXIT,mode:R()<P.tshare?'taxi':'app',st:'in',lat:R(),
+      dwell:Math.min(600,Math.exp(Math.log(42)+0.816*norm())),eta:Math.max(60,P.eta*Math.exp(0.35*norm())),lane:R()});
+  }
+  riders.sort((a,b)=>a.out-b.out);
+  S={t:0,R,riders,taxiQ:[],cabs:Math.min(STAND,3),zone:[],lane:[],pending:[],cars:[],done:0,
+     waits:{taxi:[],app:[]},peak:0,block:0,hist:[],switched:0,nextCab:0,end:false};
+  S.nextCab=-Math.log(1-R())*60/P.tsupply;
+  if(!silent){drawChart(); updateScore();}
+}
+let silent=false;
+function median(a){if(!a.length)return null;const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2;}
+function step(){ // one simulated second
+  const t=S.t, R=S.R;
+  for(const r of S.riders){
+    if(r.st==='in'&&r.out<=t){
+      r.st='walk'; r.t0=t;
+      if(r.mode==='app'&&!P.here){r.req=t; S.pending.push({r,at:t+r.eta});}
+      r.reach=t+(r.mode==='taxi'?WALK_T:WALK_A);
+    } else if(r.out>t) break;
+  }
+  for(const r of S.riders){
+    if(r.st!=='walk'||r.reach>t) continue;
+    if(r.mode==='taxi'){
+      const estWait=S.taxiQ.length/Math.max(P.tsupply/60,1e-6);
+      if(P.sw&&estWait>P.eta+120){ r.mode='app'; r.sw=true; S.switched++; r.st='walk'; r.reach=t+90; r.req=t; S.pending.push({r,at:t+r.eta}); continue; }
+      r.st='qtaxi'; S.taxiQ.push(r);
+    } else {
+      r.st='qapp'; r.atZone=t;
+      if(P.here){ r.req=t; S.pending.push({r,at:t+r.eta}); }
+    }
+  }
+  // cabs arrive
+  while(S.nextCab<=t){ if(S.cabs<STAND) S.cabs++; S.nextCab+=-Math.log(1-R())*60/P.tsupply; }
+  // load cabs (2 bays)
+  let bays=2;
+  while(bays>0&&S.cabs>0&&S.taxiQ.length&&S.taxiQ[0]){
+    const r=S.taxiQ.shift(); S.cabs--; bays--; r.st='done'; S.done++; S.waits.taxi.push((t-r.reach)+LOAD_T);
+    S.cars.push({kind:'taxi',until:t+LOAD_T});
+  }
+  // app cars arrive
+  for(let i=S.pending.length-1;i>=0;i--){
+    const p=S.pending[i]; if(p.at>t) continue; S.pending.splice(i,1);
+    const r=p.r, car={r,arr:t,dwell:P.here?LEAVE:r.dwell};
+    if(S.zone.length<P.zone) S.zone.push(car); else S.lane.push(car);
+  }
+  // app cars leave: car must sit its dwell AND have its rider aboard
+  const leaves=c=>{const r=c.r; return r.st==='qapp' && t>=c.arr+c.dwell && t>=r.atZone+LEAVE;};
+  const gone=c=>{const r=c.r; r.st='done'; S.done++; S.waits.app.push(t-r.req+(r.sw?0:0));};
+  for(let i=S.zone.length-1;i>=0;i--) if(leaves(S.zone[i])){gone(S.zone[i]); S.zone.splice(i,1);}
+  for(let i=S.lane.length-1;i>=0;i--) if(leaves(S.lane[i])){gone(S.lane[i]); S.lane.splice(i,1);}
+  while(S.zone.length<P.zone&&S.lane.length) S.zone.push(S.lane.shift());
+  S.block+=S.lane.length/60; S.peak=Math.max(S.peak,S.lane.length);
+  if(t%15===0) S.hist.push([t,S.taxiQ.length,S.lane.length,S.zone.length]);
+  S.t++;
+  if(S.done>=P.riders||S.t>3*3600) S.end=true;
+}
+/* ---------- drawing ---------- */
+const cv=$('#map'), ctx=cv.getContext('2d');
+let W=0,H=0;
+function fit(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0);draw();}
+const ro=new ResizeObserver(fit); ro.observe(cv);
+function rr(x,y,w,h,r,f){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=f;ctx.fill();}
+function draw(){
+  if(!W||!S) return;
+  const g=(a,b)=>[a*W,b*H];
+  ctx.fillStyle='#262c33';ctx.fillRect(0,0,W,H);
+  // streets
+  ctx.fillStyle='#14181d'; ctx.fillRect(0,.07*H,W,.17*H); ctx.fillRect(.70*W,0,.15*W,H);
+  ctx.strokeStyle='rgba(255,255,255,.35)';ctx.setLineDash([14,12]);ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(0,.155*H);ctx.lineTo(.70*W,.155*H);ctx.moveTo(.775*W,.24*H);ctx.lineTo(.775*W,H);ctx.stroke();ctx.setLineDash([]);
+  // sidewalks + block
+  ctx.fillStyle='#4a525c'; ctx.fillRect(0,.24*H,.70*W,.035*H); ctx.fillRect(.665*W,.24*H,.035*W,.76*H);
+  rr(.05*W,.30*H,.60*W,.66*H,10,'#323a44');
+  ctx.fillStyle='#cfd6de';ctx.font=`600 ${Math.max(13,W/55)}px Barlow,sans-serif`;
+  ctx.fillText('Madison Square Garden + Penn Station',.08*W,.63*H);
+  ctx.fillStyle='#8f99a5';ctx.font=`600 ${Math.max(11,W/80)}px Barlow,sans-serif`;
+  ctx.fillText('W 33rd St',.02*W,.05*H); ctx.save();ctx.translate(.835*W,.95*H);ctx.rotate(-Math.PI/2);ctx.fillText('8th Ave',0,0);ctx.restore();
+  // door
+  rr(.645*W,.52*H,.02*W,.10*H,3,'#f5f7fa');
+  // app zone slots
+  const cl=Math.min(.055*W,(.60*W)/Math.max(P.zone,1)), zx=.08*W, zy=.165*H, ch=.06*H;
+  ctx.strokeStyle='#f2b705';ctx.lineWidth=2;
+  for(let i=0;i<P.zone;i++){ctx.strokeRect(zx+i*cl+2,zy+2,cl-4,ch);}
+  ctx.fillStyle='#f2b705';ctx.font=`700 ${Math.max(11,W/85)}px Barlow,sans-serif`;ctx.fillText('UBER/LYFT PICKUP',zx,.30*H-4);
+  S.zone.forEach((c,i)=>{rr(zx+i*cl+cl*.12,zy+ch*.15,cl*.76,ch*.7,5,'#0b0d10');ctx.strokeStyle='#7a8592';ctx.lineWidth=1.5;ctx.stroke();});
+  const fitN=Math.max(0,Math.floor((.66*W-zx)/cl)-1);
+  S.lane.forEach((c,i)=>{if(i<fitN) rr(zx+i*cl+cl*.12,.085*H,cl*.76,ch*.7,5,'#e0392d');});
+  if(S.lane.length>fitN){const lx=zx+fitN*cl+4;rr(lx,.085*H,Math.max(44,cl),ch*.7,5,'#ffffff');ctx.fillStyle='#e0392d';ctx.font=`700 ${Math.max(12,W/70)}px Barlow,sans-serif`;ctx.fillText('+'+(S.lane.length-fitN),lx+8,.085*H+ch*.5);}
+  // taxi stand
+  const tx=.705*W, tl=.05*H;
+  for(let i=0;i<S.cabs;i++) rr(tx,.70*H-i*tl,.045*W,tl*.8,5,'#f2b705');
+  ctx.fillStyle='#f2b705';ctx.fillText('CAB STAND',.705*W,.75*H+12);
+  // riders
+  const dot=(x,y,c)=>{ctx.beginPath();ctx.arc(x,y,Math.max(2.2,W/360),0,7);ctx.fillStyle=c;ctx.fill();};
+  const door=g(.665,.57);
+  let drawn=0;
+  for(const r of S.riders){
+    if(drawn>700) break;
+    if(r.st==='walk'){
+      const p=Math.min(1,(S.t-r.t0)/((r.reach-r.t0)||1)); drawn++;
+      if(r.mode==='taxi'&&!r.sw){dot(door[0]+(.69*W-door[0])*p, door[1]+(.62*H-door[1])*p+ r.lat*8,'#f2b705');}
+      else { // up the 8th Ave sidewalk, then west along 33rd
+        const a=g(.682,.26), b=g(.12+.5*r.lat,.26);
+        if(p<.45){const q=p/.45;dot(door[0]+(a[0]-door[0])*q+r.lat*6,door[1]+(a[1]-door[1])*q,'#2b5ce6');}
+        else{const q=(p-.45)/.55;dot(a[0]+(b[0]-a[0])*q,a[1]+r.lat*6,'#2b5ce6');}
+      }
+    }
+  }
+  S.taxiQ.forEach((r,i)=>{if(i<160){const col=i%4,row=Math.floor(i/4);dot(.672*W+col*5+ (W/360)*0, .62*H+row*6,'#f2b705');}});
+  let k=0; for(const r of S.riders){ if(r.st==='qapp'&&k<200){dot(.08*W+(k*9)%(.58*W),.255*H+Math.floor(k*9/(.58*W))*6,'#2b5ce6');k++;} }
+  $('#clock').textContent=`${Math.floor(S.t/60)}:${String(S.t%60).padStart(2,'0')} after the final buzzer`;
+}
+function drawChart(){
+  const s=$('#chart'),Wc=s.clientWidth,Hc=s.clientHeight; if(!Wc||!S) return;
+  const h=S.hist, tmax=Math.max(40*60,S.t), ymax=Math.max(6,...h.map(d=>Math.max(d[1],d[2],d[3])))*1.1;
+  const pad={l:40,r:10,t:10,b:28}, X=t=>pad.l+t/tmax*(Wc-pad.l-pad.r), Y=v=>Hc-pad.b-v/ymax*(Hc-pad.t-pad.b);
+  let g='';
+  for(let m=0;m<=tmax/60;m+=Wc<520?15:5){g+=`<line x1="${X(m*60)}" x2="${X(m*60)}" y1="${pad.t}" y2="${Hc-pad.b}" stroke="var(--line)"/><text x="${X(m*60)}" y="${Hc-8}" font-size="12" text-anchor="middle" fill="var(--mute)">${m}m</text>`;}
+  const st=ymax>60?20:ymax>24?10:ymax>10?5:2;
+  for(let v=0;v<=ymax;v+=st){g+=`<line x1="${pad.l}" x2="${Wc-pad.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-dasharray="${v?'3 4':''}"/><text x="${pad.l-6}" y="${Y(v)+4}" font-size="12" text-anchor="end" fill="var(--mute)">${v}</text>`;}
+  const line=(i,f,c)=>h.length?`<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${h.map(d=>X(d[0])+','+Y(d[i]*f)).join(' ')}"/>`:'';
+  g+=line(1,1,'var(--taxi)')+line(3,1,'var(--app)')+line(2,1,'var(--bad)');
+  s.setAttribute('viewBox',`0 0 ${Wc} ${Hc}`); s.innerHTML=g;
+}
+const ro2=new ResizeObserver(drawChart); ro2.observe($('#chart'));
+const mmss=s=>s==null?'–':`${Math.floor(s/60)}:${String(Math.round(s%60)).padStart(2,'0')}`;
+function updateScore(){
+  $('#sLane').textContent=S.lane.length; $('#sPeak').textContent=S.peak; $('#sQueue').textContent=S.taxiQ.length;
+  $('#sTaxiW').textContent=mmss(median(S.waits.taxi)); $('#sAppW').textContent=mmss(median(S.waits.app));
+  $('#sBlock').textContent=Math.round(S.block); $('#sDone').textContent=S.done.toLocaleString();
+  const v=$('#verdict');
+  if(S.end){
+    const tw=median(S.waits.taxi),aw=median(S.waits.app);
+    v.textContent=`Everyone got a ride after ${Math.round(S.t/60)} minutes. At the worst moment, ${S.peak} car${S.peak===1?' was':'s were'} stuck in the traffic lane.`+
+      (tw!=null&&aw!=null?` ${tw<aw?'Taxi':'Uber/Lyft'} riders got going faster.`:'')+(S.switched?` ${S.switched} people left the taxi line for an app.`:'');
+  } else v.textContent=S.t?'Running… watch for red cars.':'Press ▶ Run to start.';
+}
+/* ---------- loop ---------- */
+let playing=false,last=0,acc=0;
+function frame(ts){
+  if(!playing) return;
+  const dt=Math.min(.1,(ts-last)/1000); last=ts; acc+=dt*speed;
+  while(acc>=1&&!S.end){step();acc--;}
+  draw(); drawChart(); updateScore();
+  if(S.end){playing=false;$('#play').textContent='▶ Run again';finish();return;}
+  requestAnimationFrame(frame);
+}
+$('#play').addEventListener('click',()=>{
+  if(S.end) init();
+  playing=!playing; $('#play').textContent=playing?'❚❚ Pause':'▶ Run';
+  if(playing){last=performance.now();requestAnimationFrame(frame);}
+});
+function resetAll(){playing=false;$('#play').textContent='▶ Run';init();draw();}
+$('#reset').addEventListener('click',resetAll);
+function applyScen(k,quiet){const s=SC[k];$('#riders').value=s.riders;$('#tshare').value=s.tshare;$('#tsupply').value=s.tsupply;$('#zone').value=s.zone;$('#eta').value=s.eta;$('#here').checked=!!s.here;$('#switch').checked=false;resetAll();}
+$('#scen').addEventListener('change',e=>applyScen(e.target.value));
+['riders','tshare','tsupply','zone','eta','here','switch'].forEach(id=>$('#'+id).addEventListener('input',resetAll));
+const M=[
+ {id:'see',label:'1 · See the problem',slide:'',scen:'knicks',show:[],
+  task:'A Knicks game just ended. 300 people want a ride. The Uber/Lyft pickup spot only fits 3 cars.',
+  goal:'Guess first: how many cars will end up stuck in the traffic lane? Then press ▶ Run.',
+  check:()=>({win:true,msg:`Answer: ${S.peak} cars stuck in traffic at the worst moment. A pickup spot for 3 cars can't handle a crowd.`})},
+ {id:'fix',label:'2 · Fix the curb',slide:'',scen:'knicks',show:['zone','here'],
+  task:'Your turn to fix it. You can make the pickup spot bigger (up to 6 cars) and turn on the "I\'m here" button.',
+  goal:'Goal: no more than 2 cars stuck in traffic. Change the controls on the right, then press ▶ Run.',
+  check:()=>{const ok=S.peak<=2&&P.zone<=6;return{win:ok,msg:ok?`You did it! Only ${S.peak} car${S.peak===1?'':'s'} stuck in traffic. A bigger spot plus the "I\'m here" button works.`
+     :(P.zone>6?`Too big: the city can only give you 6 car spaces.`:`Not yet: ${S.peak} cars still stuck in traffic. Hint: one change isn't enough. Try both.`)};}},
+ {id:'rider',label:'3 · Not enough taxis',slide:'Bonus',scen:'knicks',show:['tsupply','switch'],
+  task:'What if only 2 taxis arrive a minute? Press Run and watch the taxi line grow. Then tick "Let people switch" and run again.',
+  goal:'Question: when people leave the taxi line for an app, what happens to the street?',
+  preset:{tsupply:2},
+  check:()=>{const b=baseline();return{win:true,msg:(P.sw?`${S.switched} people switched. The taxi wait dropped to ${mmss(median(S.waits.taxi))}, but cars stuck in traffic went from ${b.peak} to ${S.peak}. Fixing one line made the street worse.`:`Typical taxi wait: ${mmss(median(S.waits.taxi))}. Now tick "Let people switch" and run again.`)};}},
+ {id:'free',label:'Free play',slide:'',scen:'knicks',show:['scen','riders','tshare','tsupply','zone','eta','here','switch'],
+  task:'Everything is unlocked. Try a sold-out concert, or invent your own fix.',goal:'',check:()=>({win:true,msg:''})}
+];
+let mi=0; const solved=new Set();
+function baseline(){const keepS=S,keepSw=P.sw;silent=true;P.sw=false;build();while(!S.end)step();const r={peak:S.peak,taxi:median(S.waits.taxi)};S=keepS;P.sw=keepSw;silent=false;return r;}
+function renderMbar(){$('#mbar').innerHTML=M.map((m,i)=>`<button data-i="${i}" aria-pressed="${i===mi}">${m.label}${solved.has(m.id)?'<span class="ok">✓</span>':''}</button>`).join('');}
+function setMission(i){
+  mi=i; const m=M[i]; renderMbar();
+  $('#mTitle').textContent=m.label; $('#mSlide').textContent=m.slide; $('#mTask').textContent=m.task; $('#mGoal').textContent=m.goal; $('#mRes').textContent=''; $('#mRes').className='res';
+  ['scen','riders','tshare','tsupply','zone','eta','here','switch'].forEach(c=>$('#c-'+c).hidden=!m.show.includes(c));
+  $('#lock').textContent=m.show.length<8?'Free play unlocks all the controls.':'';
+  $('#scen').value=m.scen; applyScen(m.scen,true);
+  if(m.preset){for(const[k,v] of Object.entries(m.preset)) $('#'+k).value=v; resetAll();}
+}
+$('#mbar').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMission(+b.dataset.i);});
+function finish(){const m=M[mi],r=m.check(); const el=$('#mRes'); el.textContent=r.msg; el.className='res '+(m.id==='fix'?(r.win?'win':'miss'):''); if(r.win&&m.id==='fix'){solved.add('fix');renderMbar();}}
+window.__sim={runAll(){init();while(!S.end)step();updateScore();draw();drawChart();return{t:S.t,peak:S.peak,block:Math.round(S.block),taxi:median(S.waits.taxi),app:median(S.waits.app),sw:S.switched,done:S.done};},
+  set(k){applyScen(k);},mission(i){setMission(i);},finish(){finish();return $('#mRes').textContent;}};
+setMission(0);
+}
+</script>
+</body></html>
